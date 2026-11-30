@@ -37,16 +37,17 @@ const (
 )
 
 type Config struct {
-	Family      string
-	Regions     []string
-	Count       int
-	Timeout     time.Duration
-	Interval    time.Duration
-	Parallel    int
-	Top         int
-	Privileged  bool
-	Format      string
-	ListRegions bool
+	Family       string
+	Regions      []string
+	Count        int
+	Timeout      time.Duration
+	Interval     time.Duration
+	Parallel     int
+	Top          int
+	MinReachable int
+	Privileged   bool
+	Format       string
+	ListRegions  bool
 }
 
 type Target struct {
@@ -112,6 +113,7 @@ func parseConfig(name string, args []string, helpOut io.Writer) (Config, error) 
 	interval := flags.Duration("interval", defaultInterval, "单个目标的发包间隔，例如 200ms")
 	parallel := flags.Int("parallel", defaultParallel, "并发测试的目标数")
 	top := flags.Int("top", defaultTop, "仅展示延迟最低的前 N 个可达节点，0 表示全部展示")
+	minReachable := flags.Int("min-reachable", 0, "可达目标少于此数量时退出码为 1")
 	privileged := flags.Bool("privileged", runtime.GOOS == "windows", "是否使用原始套接字模式，Windows 建议保持默认值")
 	format := flags.String("format", "table", "输出格式，可选 table 或 json")
 	listRegions := flags.Bool("list-regions", false, "列出测试清单中的区域，不发送 ping")
@@ -129,16 +131,17 @@ func parseConfig(name string, args []string, helpOut io.Writer) (Config, error) 
 	}
 
 	cfg := Config{
-		Family:      strings.ToLower(strings.TrimSpace(*family)),
-		Regions:     parseRegions(*region),
-		Count:       *count,
-		Timeout:     *timeout,
-		Interval:    *interval,
-		Parallel:    *parallel,
-		Top:         *top,
-		Privileged:  *privileged,
-		Format:      strings.ToLower(strings.TrimSpace(*format)),
-		ListRegions: *listRegions,
+		Family:       strings.ToLower(strings.TrimSpace(*family)),
+		Regions:      parseRegions(*region),
+		Count:        *count,
+		Timeout:      *timeout,
+		Interval:     *interval,
+		Parallel:     *parallel,
+		Top:          *top,
+		MinReachable: *minReachable,
+		Privileged:   *privileged,
+		Format:       strings.ToLower(strings.TrimSpace(*format)),
+		ListRegions:  *listRegions,
 	}
 
 	switch {
@@ -158,6 +161,10 @@ func parseConfig(name string, args []string, helpOut io.Writer) (Config, error) 
 		return Config{}, errors.New("-parallel 必须大于 0")
 	case cfg.Top < 0:
 		return Config{}, errors.New("-top 不能小于 0")
+	case cfg.MinReachable < 0:
+		return Config{}, errors.New("-min-reachable 不能小于 0")
+	case cfg.ListRegions && cfg.MinReachable > 0:
+		return Config{}, errors.New("-min-reachable 需要执行探测，不能与 -list-regions 同时使用")
 	}
 
 	return cfg, nil
@@ -407,13 +414,21 @@ func printResults(out io.Writer, results []Result, cfg Config) error {
 	if cfg.Top > 0 && len(display) > cfg.Top {
 		display = display[:cfg.Top]
 	}
+	var err error
 	if cfg.Format == "json" {
-		return printJSONResults(out, display, failed, len(reachable))
+		err = printJSONResults(out, display, failed, len(reachable))
+	} else {
+		buffered := bufio.NewWriter(out)
+		printTable(buffered, display, failed, len(reachable))
+		err = buffered.Flush()
 	}
-
-	buffered := bufio.NewWriter(out)
-	printTable(buffered, display, failed, len(reachable))
-	return buffered.Flush()
+	if err != nil {
+		return err
+	}
+	if len(reachable) < cfg.MinReachable {
+		return fmt.Errorf("仅 %d 个目标可达，未达到 -min-reachable=%d", len(reachable), cfg.MinReachable)
+	}
+	return nil
 }
 
 func printTable(out io.Writer, display, failed []Result, reachableCount int) {

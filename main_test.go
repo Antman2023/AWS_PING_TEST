@@ -130,7 +130,19 @@ func TestParseConfig(t *testing.T) {
 		t.Fatalf("parseConfig() = %+v, %v", cfg, err)
 	}
 
-	for _, args := range [][]string{{"-region", ",,"}, {"-family", "ipv5"}, {"-format", "xml"}, {"us-east-1"}} {
+	cfg, err = parseConfig("aws-ping", []string{"-min-reachable", "2"}, io.Discard)
+	if err != nil || cfg.MinReachable != 2 {
+		t.Fatalf("parseConfig(-min-reachable 2) = %+v, %v", cfg, err)
+	}
+
+	for _, args := range [][]string{
+		{"-region", ",,"},
+		{"-family", "ipv5"},
+		{"-format", "xml"},
+		{"us-east-1"},
+		{"-min-reachable", "-1"},
+		{"-list-regions", "-min-reachable", "1"},
+	} {
 		if _, err := parseConfig("aws-ping", args, io.Discard); err == nil {
 			t.Errorf("parseConfig(%q) accepted invalid arguments", args)
 		}
@@ -215,5 +227,38 @@ func TestPrintJSONResults(t *testing.T) {
 	}
 	if failed.Reachable || failed.Stats != nil || failed.Reason != "permission denied" {
 		t.Fatalf("unexpected failed entry: %+v", failed)
+	}
+}
+
+func TestPrintResultsMinReachable(t *testing.T) {
+	reachable := Result{Stats: &ping.Statistics{PacketsSent: 1, PacketsRecv: 1}}
+	failed := Result{Err: errors.New("socket permission denied")}
+	tests := []struct {
+		name, format string
+		results      []Result
+		minReachable int
+		wantError    string
+		wantOutput   string
+	}{
+		{"json below minimum", "json", []Result{failed}, 1, "仅 0 个目标可达", `"reachable_targets":0`},
+		{"table below minimum", "table", []Result{reachable, failed}, 2, "仅 1 个目标可达", "可达 1"},
+		{"display limit does not affect minimum", "json", []Result{reachable, reachable, failed}, 2, "", `"reachable_targets":2`},
+		{"zero minimum preserves default", "table", []Result{failed}, 0, "", "可达 0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			cfg := Config{Format: tt.format, Top: 1, MinReachable: tt.minReachable}
+			err := printResults(&out, tt.results, cfg)
+			if tt.wantError == "" && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if tt.wantError != "" && (err == nil || !strings.Contains(err.Error(), tt.wantError)) {
+				t.Fatalf("printResults() error = %v, want %q", err, tt.wantError)
+			}
+			if !strings.Contains(out.String(), tt.wantOutput) {
+				t.Fatalf("printResults() output = %q, want %q", out.String(), tt.wantOutput)
+			}
+		})
 	}
 }

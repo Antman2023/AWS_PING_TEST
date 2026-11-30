@@ -18,6 +18,7 @@ go run . -region ap-northeast-1,ap-southeast-1
 - `-interval`: 发包间隔，默认 `200ms`
 - `-parallel`: 并发测试目标数，默认 `12`
 - `-top`: 只展示延迟最低的前 N 个可达节点，默认 `20`，设为 `0` 表示全部展示
+- `-min-reachable`: 要求至少有 N 个目标可达，默认 `0`。实际可达数低于阈值时，命令仍输出报告，并以状态码 `1` 退出
 - `-privileged`: 是否使用原始套接字模式，Windows 默认启用
 - `-format`: 输出格式，默认 `table`，也可选 `json`
 
@@ -28,9 +29,12 @@ go run . -region ap-northeast-1 -count 2 -timeout 3s -top 10
 go run . -family ipv6 -region us-east-1,us-west-2 -parallel 6
 go run . -family ipv6 -list-regions
 go run . -region ap-northeast-1 -format json -top 0 > results.json
+go run . -region ap-northeast-1 -format json -min-reachable 1 > healthcheck.json
 ```
 
 可达目标按平均往返延迟排序，延迟相同时按丢包率排序。`-timeout` 到期后会停止该目标的探测，因此实际发包数可能少于 `-count`。丢包率按实际发出的包计算。
+
+`-min-reachable` 根据本次探测的全部可达目标判断，独立于 `-top`。例如，`-min-reachable 1` 适合在脚本中检查至少一个目标是否响应。未达标时，诊断写入标准错误，标准输出保留表格或 JSON 报告。
 
 JSON 报告包含 `tested_targets`、`reachable_targets`、`unreachable_targets` 和 `results`。汇总数字基于全部测试目标，`-top` 只限制 `results` 中的可达条目。JSON 会列出全部失败条目，终端表格显示前 10 个。每个目标的 `stats` 包含实际收发包数，发包后提供 `packet_loss_pct`，收到回复后提供以纳秒为单位的 `rtt_ns`。使用 `-list-regions -format json` 会得到一个区域名称数组。
 
