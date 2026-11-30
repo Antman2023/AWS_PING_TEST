@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,12 +23,32 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: stable
+          cache-dependency-path: |
+            go.sum
+            gui/go.sum
       - name: Test
         run: go test -race ./...
       - name: Vet
         run: go vet ./...
-      - name: Build
+      - name: Build CLI
         run: ./build.sh
+      - name: Install Wails Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth xdotool
+      - name: Build native GUI binaries
+        working-directory: gui
+        run: |
+          CGO_ENABLED=1 go build -trimpath -tags desktop,production,webkit2_41 -o ../release/AWS_PING_TEST_GUI_linux_x64 .
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags desktop,production -ldflags="-H windowsgui" -o ../release/AWS_PING_TEST_GUI_windows_x64.exe .
+      - name: Smoke test Linux GUI startup
+        run: |
+          xvfb-run -a bash -e -c '
+            ./release/AWS_PING_TEST_GUI_linux_x64 &
+            gui_pid=$!
+            trap "kill $gui_pid 2>/dev/null || true" EXIT
+            timeout 15s xdotool search --sync --onlyvisible --name "^AWS Ping Test$"
+          '
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:

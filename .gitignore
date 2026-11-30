@@ -2,3 +2,4 @@
 .gomodcache/
 release/
 *.exe
+/gui/AWS_PING_TEST_GUI

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AWS Ping Test</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div>
+      <h1>AWS Ping Test</h1>
+      <p>EC2 网络延迟与丢包探测</p>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <aside class="panel settings">
+      <h2>探测设置</h2>
+      <form id="probe-form">
+        <fieldset id="parameters" disabled>
+          <label for="family">地址族</label>
+          <select id="family" name="family">
+            <option value="ipv4">IPv4</option>
+            <option value="ipv6">IPv6</option>
+          </select>
+
+          <label for="region">AWS 区域</label>
+          <select id="region" name="region" aria-describedby="region-status">
+            <option value="">所有区域</option>
+          </select>
+          <div class="region-line">
+            <span id="region-status" role="status">连接桌面应用…</span>
+            <button id="retry-regions" type="button" class="link-button" hidden>重试</button>
+          </div>
+
+          <div class="field-grid">
+            <label>发包次数
+              <input id="count" name="count" type="number" min="1" max="20" value="3" required>
+            </label>
+            <label>超时（秒）
+              <input id="timeout" name="timeout" type="number" min="0.1" max="30" step="0.1" value="5" required>
+            </label>
+          </div>
+
+          <details class="advanced">
+            <summary>高级设置</summary>
+            <div class="field-grid">
+              <label>间隔（毫秒）
+                <input id="interval" name="interval" type="number" min="50" max="5000" value="200" required>
+              </label>
+              <label>并发数
+                <input id="parallel" name="parallel" type="number" min="1" max="32" value="12" required>
+              </label>
+            </div>
+            <label class="check"><input id="privileged" name="privileged" type="checkbox"> 使用原始 ICMP 套接字</label>
+          </details>
+        </fieldset>
+
+        <div class="actions">
+          <button id="start" class="primary" type="submit" disabled>开始探测</button>
+          <button id="cancel" class="secondary" type="button" hidden>停止探测</button>
+        </div>
+      </form>
+    </aside>
+
+    <section class="results" aria-labelledby="results-title">
+      <div class="metrics">
+        <div class="metric"><p>已测试</p><strong id="tested">—</strong></div>
+        <div class="metric"><p>可达</p><strong id="reachable">—</strong></div>
+        <div class="metric fastest"><p>最低平均延迟</p><strong id="fastest">—</strong></div>
+      </div>
+      <div class="panel report">
+        <div class="report-header">
+          <div>
+            <h2 id="results-title">探测结果</h2>
+            <p id="report-scope" hidden></p>
+          </div>
+          <div class="report-tools">
+            <label class="sr-only" for="result-filter">筛选结果</label>
+            <select id="result-filter" disabled>
+              <option value="all">全部结果</option>
+              <option value="reachable">仅可达</option>
+              <option value="failed">仅失败</option>
+            </select>
+            <button id="export" class="secondary" type="button" disabled>导出 JSON</button>
+          </div>
+        </div>
+        <div id="report-message" class="report-message" role="status" hidden></div>
+        <div id="empty" class="empty-state">
+          <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <p>选择 AWS 区域后开始探测</p>
+        </div>
+        <div id="table-wrap" class="table-wrap" hidden>
+          <table>
+            <thead><tr>
+              <th scope="col">区域</th>
+              <th scope="col">目标 / 网段</th>
+              <th scope="col">平均延迟</th>
+              <th scope="col">丢包率</th>
+              <th scope="col">状态</th>
+            </tr></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="status-bar">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span id="status" role="status">正在初始化</span>
+    <progress id="progress" aria-label="探测进度" hidden></progress>
+  </footer>
+</body>
+</html>
