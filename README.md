@@ -1,6 +1,6 @@
 # AWS_PING_TEST
 
-从 AWS 官方 EC2 Reachability JSON 源拉取测试目标，并对目标地址执行 `ping`，输出低延迟节点列表。
+通过 HTTPS 从 AWS 官方 EC2 Reachability 清单获取目标，使用 ICMP 测量当前网络到这些目标的延迟和丢包率。
 
 ## 用法
 
@@ -11,26 +11,39 @@ go run . -region ap-northeast-1,ap-southeast-1
 常用参数：
 
 - `-family`: 地址族，`ipv4` 或 `ipv6`，默认 `ipv4`
-- `-region`: 仅测试指定区域，多个区域使用逗号分隔
-- `-count`: 每个目标发送的 ping 次数，默认 `3`
+- `-region`: 仅测试指定区域，多个区域使用逗号分隔。指定的区域都必须存在于所选地址族的清单中
+- `-list-regions`: 列出所选地址族的可用区域，不发送 ICMP 探测包
+- `-count`: 每个目标最多发送的 ping 次数，默认 `3`
 - `-timeout`: 单个目标总超时时间，默认 `5s`
 - `-interval`: 发包间隔，默认 `200ms`
 - `-parallel`: 并发测试目标数，默认 `12`
 - `-top`: 只展示延迟最低的前 N 个可达节点，默认 `20`，设为 `0` 表示全部展示
 - `-privileged`: 是否使用原始套接字模式，Windows 默认启用
+- `-format`: 输出格式，默认 `table`，也可选 `json`
 
 示例：
 
 ```bash
 go run . -region ap-northeast-1 -count 2 -timeout 3s -top 10
 go run . -family ipv6 -region us-east-1,us-west-2 -parallel 6
+go run . -family ipv6 -list-regions
+go run . -region ap-northeast-1 -format json -top 0 > results.json
 ```
+
+可达目标按平均往返延迟排序，延迟相同时按丢包率排序。`-timeout` 到期后会停止该目标的探测，因此实际发包数可能少于 `-count`。丢包率按实际发出的包计算。
+
+JSON 报告包含 `tested_targets`、`reachable_targets`、`unreachable_targets` 和 `results`。汇总数字基于全部测试目标，`-top` 只限制 `results` 中的可达条目。JSON 会列出全部失败条目，终端表格显示前 10 个。每个目标的 `stats` 包含实际收发包数，发包后提供 `packet_loss_pct`，收到回复后提供以纳秒为单位的 `rtt_ns`。使用 `-list-regions -format json` 会得到一个区域名称数组。
+
+如果出现套接字权限错误，请检查系统是否允许当前用户发送 ICMP。Linux 默认模式依赖 `net.ipv4.ping_group_range` 允许当前用户组使用 ICMP 套接字。使用 `-privileged` 时，需要让可执行文件具备原始套接字权限。IPv6 探测还需要可用的 IPv6 网络。
 
 ## 构建
 
+需要 Go 1.17 或更新版本。
+
 ```bash
+go test ./...
 go build .
 ./build.sh
 ```
 
-`build.sh` 会输出多平台二进制到 `release/` 目录。
+`build.sh` 会将 Windows 和 Linux 的多架构二进制写到 `release/`，Linux 产物无需目标机器安装与构建环境相同版本的 glibc。GitHub Actions 会对 PR 和 `main` 执行测试、静态检查及交叉编译。`main` 构建通过后会更新 `release` 标签和下载文件。

@@ -2,35 +2,68 @@ name: AutoBuild
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: Test
+        run: go test -race ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: release-binaries
+          path: release/
+          if-no-files-found: error
 
-    - name: Set up Go
-      uses: actions/setup-go@v2
-      with:
-        go-version: 1.18.2
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-binaries
+          path: release
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          latest_main=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$latest_main" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipping release."
+            exit 0
+          fi
 
-    - name: Build
-      run: |
-          sh build.sh
+          current_tag=$(git ls-remote origin refs/tags/release | cut -f1)
+          git push --force-with-lease="refs/tags/release:$current_tag" origin "$GITHUB_SHA:refs/tags/release"
 
-
-    - name: Create GitHub release
-      uses: marvinpinto/action-automatic-releases@latest
-      with:
-        repo_token: "${{ secrets.GITHUB_TOKEN }}"
-        automatic_release_tag: release
-        title: AWS_PING_TEST
-        prerelease: false
-        files: |
-          release/*
-
-
+          if gh release view release >/dev/null 2>&1; then
+            gh release upload release release/* --clobber
+          else
+            gh release create release release/* --verify-tag --title AWS_PING_TEST
+          fi
