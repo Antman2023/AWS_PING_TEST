@@ -46,4 +46,4 @@ go build .
 ./build.sh
 ```
 
-`build.sh` 会将 Windows 和 Linux 的多架构二进制写到 `release/`。GitHub Actions 会对 PR 和 `main` 执行测试、静态检查及交叉编译。`main` 构建通过后会更新 `release` 标签和下载文件。
+`build.sh` 会将 Windows 和 Linux 的多架构二进制写到 `release/`，Linux 产物无需目标机器安装与构建环境相同版本的 glibc。GitHub Actions 会对 PR 和 `main` 执行测试、静态检查及交叉编译。`main` 构建通过后会更新 `release` 标签和下载文件。

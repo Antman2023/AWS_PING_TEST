@@ -2,6 +2,7 @@
 set -eu
 
 BIN_NAME="AWS_PING_TEST"
+export CGO_ENABLED=0
 
 mkdir -p release
 
