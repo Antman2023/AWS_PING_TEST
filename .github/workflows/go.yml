@@ -36,11 +36,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth xdotool
-      - name: Build native GUI binaries
+      - name: Build Linux GUI
         working-directory: gui
-        run: |
-          CGO_ENABLED=1 go build -trimpath -tags desktop,production,webkit2_41 -o ../release/AWS_PING_TEST_GUI_linux_x64 .
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags desktop,production -ldflags="-H windowsgui" -o ../release/AWS_PING_TEST_GUI_windows_x64.exe .
+        run: CGO_ENABLED=1 go build -trimpath -tags desktop,production,webkit2_41 -o ../release/AWS_PING_TEST_GUI_linux_x64 .
       - name: Smoke test Linux GUI startup
         run: |
           xvfb-run -a bash -e -c '
@@ -52,13 +50,45 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:
-          name: release-binaries
+          name: release-cli-linux-gui
           path: release/
+          if-no-files-found: error
+
+  windows-gui:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache-dependency-path: |
+            go.sum
+            gui/go.sum
+      - name: Test probe on Windows
+        run: go test ./...
+      - name: Build Windows GUI
+        working-directory: gui
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          New-Item -ItemType Directory -Force ../release | Out-Null
+          go build -trimpath -tags 'desktop,production' -ldflags '-H windowsgui' -o ../release/AWS_PING_TEST_GUI_windows_x64.exe .
+      - name: Smoke test Windows GUI
+        shell: powershell
+        run: ./.github/scripts/test-windows-gui.ps1
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: release-windows-gui
+          path: release/AWS_PING_TEST_GUI_windows_x64.exe
           if-no-files-found: error
 
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, windows-gui]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,8 +96,9 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with:
-          name: release-binaries
+          pattern: release-*
           path: release
+          merge-multiple: true
       - name: Publish rolling release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -11,6 +11,8 @@
 
 GUI 与 CLI 共用探测逻辑和系统 ICMP 权限要求。Linux 的原始套接字模式需要相应权限。
 
+发布前，GitHub Actions 会分别在 Windows 和 Linux 上构建并启动桌面应用。Windows 的启动检查还会确认地址族选择框已启用。
+
 ## 用法
 
 ```bash
