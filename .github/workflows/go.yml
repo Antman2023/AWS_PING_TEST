@@ -76,9 +76,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force ../release | Out-Null
           go build -trimpath -tags 'desktop,production' -ldflags '-H windowsgui' -o ../release/AWS_PING_TEST_GUI_windows_x64.exe .
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Smoke test Windows GUI
-        shell: powershell
-        run: ./.github/scripts/test-windows-gui.ps1
+        timeout-minutes: 2
+        run: node .github/scripts/test-windows-gui.mjs
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:
