@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"sync"
 	"time"
@@ -32,6 +33,11 @@ type App struct {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+// Ready records that the WebView loaded the interface and enabled its controls.
+func (a *App) Ready() {
+	log.Print("Wails GUI ready")
 }
 
 func (a *App) Defaults() Settings {

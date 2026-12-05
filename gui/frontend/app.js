@@ -222,10 +222,12 @@ async function setup() {
     byID("privileged").checked = settings.privileged;
     parameters.disabled = false;
     status.textContent = "就绪";
+    await app.Ready();
     await loadRegions();
   } catch (error) {
     status.textContent = "无法连接桌面后端";
     reportMessage(String(error), true);
+    window.runtime?.LogError?.(String(error));
   }
 }
 
