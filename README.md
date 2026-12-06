@@ -4,7 +4,7 @@
 
 ## 桌面 GUI
 
-从 [Release](https://github.com/Antman2023/AWS_PING_TEST/releases/tag/release) 下载带 `GUI` 的文件。打开后选择 IPv4 或 IPv6、AWS 区域和探测参数，再点击「开始探测」。运行中可以停止，结束后可筛选可达或失败目标，并导出完整 JSON 报告。
+从 [最新发布](https://github.com/Antman2023/AWS_PING_TEST/releases/latest) 下载带 `GUI` 的文件。打开后选择 IPv4 或 IPv6、AWS 区域和探测参数，再点击「开始探测」。运行中可以停止，结束后可筛选可达或失败目标，并导出完整 JSON 报告。
 
 - **Windows x64** 使用 `AWS_PING_TEST_GUI_windows_x64.exe`，需要 Microsoft Edge WebView2 Runtime。
 - **Linux x64** 使用 `AWS_PING_TEST_GUI_linux_x64`。发布版在 Ubuntu 24.04 构建，需要 GTK 3 和 WebKitGTK 4.1。Ubuntu 24.04 可安装 `libgtk-3-0t64` 和 `libwebkit2gtk-4.1-0`，再用 `chmod +x AWS_PING_TEST_GUI_linux_x64` 赋予执行权限。
@@ -61,7 +61,7 @@ go build .
 ./build.sh
 ```
 
-`build.sh` 会将 Windows 和 Linux 的多架构二进制写到 `release/`，Linux 产物无需目标机器安装与构建环境相同版本的 glibc。GitHub Actions 会对 PR 和 `main` 执行测试、静态检查及交叉编译。`main` 构建通过后会更新 `release` 标签和下载文件。
+`build.sh` 会将 Windows 和 Linux 的多架构二进制写到 `release/`，Linux 产物无需目标机器安装与构建环境相同版本的 glibc。GitHub Actions 会对 PR 和 `main` 执行测试、静态检查及交叉编译。`main` 构建通过后会创建带有 `build-<编号>` 标签的新 Release，记录当次发布日期。固定的 `release` 下载地址也会同步更新。
 
 GUI 使用独立的 Wails v2 模块，需要 Go 1.26 或更新版本。前端资源直接嵌入应用。
 

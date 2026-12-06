@@ -99,7 +99,7 @@ jobs:
           pattern: release-*
           path: release
           merge-multiple: true
-      - name: Publish rolling release
+      - name: Publish release and update stable download links
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -116,5 +116,19 @@ jobs:
           if gh release view release >/dev/null 2>&1; then
             gh release upload release release/* --clobber
           else
-            gh release create release release/* --verify-tag --title AWS_PING_TEST
+            gh release create release release/* --verify-tag --title AWS_PING_TEST --latest=false
+          fi
+
+          version_tag="build-$GITHUB_RUN_NUMBER"
+          if draft=$(gh release view "$version_tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" == true ]]; then
+              gh release upload "$version_tag" release/* --clobber
+              gh release edit "$version_tag" --draft=false --latest
+            fi
+          else
+            printf -v notes 'Built from commit `%s`.\n\n[Build and test results](%s/%s/actions/runs/%s)' \
+              "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            gh release create "$version_tag" release/* \
+              --target "$GITHUB_SHA" --title "AWS_PING_TEST build $GITHUB_RUN_NUMBER" \
+              --notes "$notes" --latest
           fi
